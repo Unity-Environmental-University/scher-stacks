@@ -19,7 +19,7 @@ cargo test                                # 6 integration tests (need Postgres)
 ## The wire
 
 - `POST /stacks/:stack/events` — lay an event `{slug, content, title?, subject?, object?}`. Laying an existing slug is inert (append-only law). `witnessed` is assigned by the Society's own clock, never client-supplied.
-- `GET /stacks/:stack/events` — the stack's events in witnessed order.
+- `GET /stacks/:stack/events` — the stack's events in witnessed order. The `x-stack-seq` response header is a cursor: `?after_seq=N` returns only events laid after it (arrival order), and a new cursor. `409` means the cursor's row is gone (the stack was emptied or replaced): read from the start. A client keeping a reading can extend it with the delta instead of rebuilding.
 
 An edge (subject+object both present) must have both ends already laid (`event_edge_pairing`) — an edge with one end isn't an edge.
 
