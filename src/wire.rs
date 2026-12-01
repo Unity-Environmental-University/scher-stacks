@@ -30,7 +30,7 @@ impl From<EventRow> for scher_core::EventRow {
         } else {
             scher_core::EventRow::node(&w.slug, &w.content)
         };
-        row.title = w.title;
+        row.name = w.title;
         if let Some(t) = w.witnessed {
             row = row.with_witnessed(t as u64);
         }
@@ -45,7 +45,7 @@ impl From<&scher_core::EventRow> for EventRow {
         EventRow {
             slug: r.slug.clone(),
             content: r.content.clone(),
-            title: r.title.clone(),
+            title: r.name.clone(),
             subject: r.subject.clone(),
             object: r.object.clone(),
             witnessed: r.witnessed.map(|t| t as i64),
