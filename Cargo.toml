@@ -1,6 +1,6 @@
 [package]
 name = "scher-stacks"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 license = "MIT"
 description = "Standing REST+MCP service over a Postgres-backed scher-core Society, one Society per tenant (stack). Append-only wire: no PUT/PATCH/DELETE."
@@ -16,7 +16,7 @@ path = "src/main.rs"
 # scher-core lives inside the scher repo (public, MIT, Unity Environmental
 # University) — cargo resolves the crate within it. For local development
 # against a checkout, use a [patch] section or a path override.
-scher-core = { git = "https://github.com/Unity-Environmental-University/scher.git", branch = "frame-is-not-a-user" }
+scher-core = { git = "https://github.com/Unity-Environmental-University/scher.git", tag = "v0.4.0" }
 
 # REST surface. gen4-api's own choice (penelope-gen4/api/Cargo.toml) — one web stance across this
 # repo family. A router, not a framework-with-opinions-about-your-data.
