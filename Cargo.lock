@@ -1199,7 +1199,7 @@ source = "git+https://github.com/Unity-Environmental-University/scher.git?branch
 
 [[package]]
 name = "scher-stacks"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "proptest",
