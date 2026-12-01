@@ -29,12 +29,25 @@ pub fn router() -> Router<AppState> {
         .route("/stacks/:stack/reaches", get(reaches))
 }
 
+#[derive(Deserialize)]
+struct ListQuery {
+    after_seq: Option<i64>,
+}
+
+/// The stack's rows, every response carrying `x-stack-seq`, the cursor to pass as `after_seq` next
+/// time to read only what was laid since. Without `after_seq` it is the whole stack in replay
+/// order; with it, only rows after the cursor in arrival order, or 409 when the cursor's row is
+/// gone (see `store::list_rows_after`).
 async fn list_events(
     State(state): State<AppState>,
     Path(stack): Path<String>,
-) -> Result<Json<Vec<EventRow>>, StoreError> {
-    let rows = store::list_rows(&state.pool, &stack).await?;
-    Ok(Json(rows))
+    Query(q): Query<ListQuery>,
+) -> Result<([(&'static str, String); 1], Json<Vec<EventRow>>), StoreError> {
+    let read = match q.after_seq {
+        Some(after) => store::list_rows_after(&state.pool, &stack, after).await?,
+        None => store::list_rows(&state.pool, &stack).await?,
+    };
+    Ok(([("x-stack-seq", read.cursor.to_string())], Json(read.rows)))
 }
 
 async fn get_event(

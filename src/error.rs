@@ -10,6 +10,9 @@ use std::fmt;
 pub enum StoreError {
     /// The requested stack/slug pair does not exist.
     NotFound,
+    /// A reader's cursor names a row this stack no longer has: the stack was emptied or replaced
+    /// since it last read, so what it kept is not a prefix of this log. It must read from the start.
+    StaleCursor,
     /// Underlying Postgres error, opaque to the caller beyond "the store failed".
     Db(sqlx::Error),
 }
@@ -18,6 +21,7 @@ impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             StoreError::NotFound => write!(f, "not found"),
+            StoreError::StaleCursor => write!(f, "cursor names a row this stack no longer has: read from the start"),
             StoreError::Db(e) => write!(f, "store error: {e}"),
         }
     }
@@ -39,6 +43,7 @@ impl IntoResponse for StoreError {
     fn into_response(self) -> Response {
         let status = match self {
             StoreError::NotFound => StatusCode::NOT_FOUND,
+            StoreError::StaleCursor => StatusCode::CONFLICT,
             StoreError::Db(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         (status, self.to_string()).into_response()
