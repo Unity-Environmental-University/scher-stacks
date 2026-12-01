@@ -17,12 +17,11 @@ use crate::wire::EventRow;
 /// [ruling Fix A: "per-tenant clock, never a global MAX" — api/src/main.rs:838's own
 /// table-global `SELECT COALESCE(MAX(witnessed),0) FROM canon.event` is the wound this scopes.]
 async fn next_witnessed(pool: &PgPool, stack: &str, given: Option<i64>) -> sqlx::Result<i64> {
-    let base: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(MAX(witnessed), 0) FROM stacks.event WHERE stack = $1",
-    )
-    .bind(stack)
-    .fetch_one(pool)
-    .await?;
+    let base: i64 =
+        sqlx::query_scalar("SELECT COALESCE(MAX(witnessed), 0) FROM stacks.event WHERE stack = $1")
+            .bind(stack)
+            .fetch_one(pool)
+            .await?;
     Ok(match given {
         // An explicit witness may tie or exceed base; the store never invents a smaller one.
         Some(w) => base.max(w),
@@ -138,18 +137,23 @@ pub async fn list_rows(pool: &PgPool, stack: &str) -> Result<Rows, StoreError> {
     .fetch_all(pool)
     .await?;
     let cursor = numbered.iter().map(|n| n.seq).max().unwrap_or(0);
-    Ok(Rows { rows: numbered.into_iter().map(|n| n.row).collect(), cursor })
+    Ok(Rows {
+        rows: numbered.into_iter().map(|n| n.row).collect(),
+        cursor,
+    })
 }
 
 /// `seq` is one counter across every stack, so a stack emptied and laid again gets seqs above an
 /// old cursor. What proves the reader's rows are still this stack's prefix is that the row the
 /// cursor names is still here.
 async fn cursor_row_exists(pool: &PgPool, stack: &str, seq: i64) -> Result<bool, StoreError> {
-    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM stacks.event WHERE stack = $1 AND seq = $2)")
-        .bind(stack)
-        .bind(seq)
-        .fetch_one(pool)
-        .await?)
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM stacks.event WHERE stack = $1 AND seq = $2)",
+    )
+    .bind(stack)
+    .bind(seq)
+    .fetch_one(pool)
+    .await?)
 }
 
 pub async fn list_rows_after(pool: &PgPool, stack: &str, after: i64) -> Result<Rows, StoreError> {
@@ -165,5 +169,8 @@ pub async fn list_rows_after(pool: &PgPool, stack: &str, after: i64) -> Result<R
         return Err(StoreError::StaleCursor);
     }
     let cursor = numbered.last().map_or(after, |n| n.seq);
-    Ok(Rows { rows: numbered.into_iter().map(|n| n.row).collect(), cursor })
+    Ok(Rows {
+        rows: numbered.into_iter().map(|n| n.row).collect(),
+        cursor,
+    })
 }
