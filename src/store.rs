@@ -110,15 +110,60 @@ pub async fn get_row(pool: &PgPool, stack: &str, slug: &str) -> Result<EventRow,
     .ok_or(StoreError::NotFound)
 }
 
-/// List all rows for a stack, wire-shaped, ordered by witnessed then seq — the same ordering
-/// `load_stack` uses, so a REST client sees exactly the order the Society itself would replay.
-pub async fn list_rows(pool: &PgPool, stack: &str) -> Result<Vec<EventRow>, StoreError> {
-    let rows: Vec<EventRow> = sqlx::query_as(
-        r#"SELECT slug, content, title, subject, object, witnessed, laid_by
+/// Rows laid after a cursor, in arrival order, with the cursor to ask from next time. A cursor is
+/// a row's `seq`, which only ever rises, so "after N" cannot skip a row the way `witnessed` could
+/// (concurrent lays may share a tick). `after = 0` is the whole stack. An `after` naming a row
+/// this stack no longer has means the reader's rows are not a prefix of this log: `StaleCursor`.
+pub struct Rows {
+    pub rows: Vec<EventRow>,
+    pub cursor: i64,
+}
+
+#[derive(sqlx::FromRow)]
+struct Numbered {
+    seq: i64,
+    #[sqlx(flatten)]
+    row: EventRow,
+}
+
+/// All rows for a stack, wire-shaped, ordered by witnessed then seq — the same ordering
+/// `load_stack` uses, so a REST client sees exactly the order the Society itself would replay —
+/// and the cursor (highest `seq` among them) to read only what is laid after.
+pub async fn list_rows(pool: &PgPool, stack: &str) -> Result<Rows, StoreError> {
+    let numbered: Vec<Numbered> = sqlx::query_as(
+        r#"SELECT seq, slug, content, title, subject, object, witnessed, laid_by
            FROM stacks.event WHERE stack = $1 ORDER BY witnessed, seq"#,
     )
     .bind(stack)
     .fetch_all(pool)
     .await?;
-    Ok(rows)
+    let cursor = numbered.iter().map(|n| n.seq).max().unwrap_or(0);
+    Ok(Rows { rows: numbered.into_iter().map(|n| n.row).collect(), cursor })
+}
+
+/// `seq` is one counter across every stack, so a stack emptied and laid again gets seqs above an
+/// old cursor. What proves the reader's rows are still this stack's prefix is that the row the
+/// cursor names is still here.
+async fn cursor_row_exists(pool: &PgPool, stack: &str, seq: i64) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM stacks.event WHERE stack = $1 AND seq = $2)")
+        .bind(stack)
+        .bind(seq)
+        .fetch_one(pool)
+        .await?)
+}
+
+pub async fn list_rows_after(pool: &PgPool, stack: &str, after: i64) -> Result<Rows, StoreError> {
+    let numbered: Vec<Numbered> = sqlx::query_as(
+        r#"SELECT seq, slug, content, title, subject, object, witnessed, laid_by
+           FROM stacks.event WHERE stack = $1 AND seq > $2 ORDER BY seq"#,
+    )
+    .bind(stack)
+    .bind(after)
+    .fetch_all(pool)
+    .await?;
+    if after > 0 && !cursor_row_exists(pool, stack, after).await? {
+        return Err(StoreError::StaleCursor);
+    }
+    let cursor = numbered.last().map_or(after, |n| n.seq);
+    Ok(Rows { rows: numbered.into_iter().map(|n| n.row).collect(), cursor })
 }

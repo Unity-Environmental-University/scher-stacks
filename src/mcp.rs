@@ -61,7 +61,7 @@ pub async fn dispatch(pool: &PgPool, req: RpcRequest) -> RpcResponse {
                 return err(id, "missing 'stack'".into());
             };
             match store::list_rows(pool, stack).await {
-                Ok(rows) => ok(id, serde_json::to_value(rows).unwrap()),
+                Ok(read) => ok(id, serde_json::to_value(read.rows).unwrap()),
                 Err(e) => err(id, e.to_string()),
             }
         }
