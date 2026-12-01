@@ -21,7 +21,10 @@ impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             StoreError::NotFound => write!(f, "not found"),
-            StoreError::StaleCursor => write!(f, "cursor names a row this stack no longer has: read from the start"),
+            StoreError::StaleCursor => write!(
+                f,
+                "cursor names a row this stack no longer has: read from the start"
+            ),
             StoreError::Db(e) => write!(f, "store error: {e}"),
         }
     }

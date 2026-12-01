@@ -137,18 +137,23 @@ pub async fn list_rows(pool: &PgPool, stack: &str) -> Result<Rows, StoreError> {
     .fetch_all(pool)
     .await?;
     let cursor = numbered.iter().map(|n| n.seq).max().unwrap_or(0);
-    Ok(Rows { rows: numbered.into_iter().map(|n| n.row).collect(), cursor })
+    Ok(Rows {
+        rows: numbered.into_iter().map(|n| n.row).collect(),
+        cursor,
+    })
 }
 
 /// `seq` is one counter across every stack, so a stack emptied and laid again gets seqs above an
 /// old cursor. What proves the reader's rows are still this stack's prefix is that the row the
 /// cursor names is still here.
 async fn cursor_row_exists(pool: &PgPool, stack: &str, seq: i64) -> Result<bool, StoreError> {
-    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM stacks.event WHERE stack = $1 AND seq = $2)")
-        .bind(stack)
-        .bind(seq)
-        .fetch_one(pool)
-        .await?)
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM stacks.event WHERE stack = $1 AND seq = $2)",
+    )
+    .bind(stack)
+    .bind(seq)
+    .fetch_one(pool)
+    .await?)
 }
 
 pub async fn list_rows_after(pool: &PgPool, stack: &str, after: i64) -> Result<Rows, StoreError> {
@@ -164,5 +169,8 @@ pub async fn list_rows_after(pool: &PgPool, stack: &str, after: i64) -> Result<R
         return Err(StoreError::StaleCursor);
     }
     let cursor = numbered.last().map_or(after, |n| n.seq);
-    Ok(Rows { rows: numbered.into_iter().map(|n| n.row).collect(), cursor })
+    Ok(Rows {
+        rows: numbered.into_iter().map(|n| n.row).collect(),
+        cursor,
+    })
 }
